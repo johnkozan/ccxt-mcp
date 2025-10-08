@@ -148,14 +148,16 @@ export class CcxtMcpServer {
       const loadedAccountNames = new Set<string>();
       for (const account of accounts) {
         // 필수 필드 검증
+        const hasApiCredentials = account.apiKey && account.secret;
+        const hasDexCredentials = account.walletAddress && account.privateKey;
+        
         if (
           !account.name ||
           !account.exchangeId ||
-          !account.apiKey ||
-          !account.secret
+          (!hasApiCredentials && !hasDexCredentials)
         ) {
           console.warn(
-            `Skipping account due to missing fields: ${JSON.stringify(account)}`,
+            `Skipping account due to missing fields. Need either (apiKey + secret) or (walletAddress + privateKey): ${JSON.stringify(account)}`,
           );
           continue;
         }
@@ -176,13 +178,33 @@ export class CcxtMcpServer {
         }
 
         try {
-          const exchangeOptions = {
-            apiKey: account.apiKey,
-            secret: account.secret,
+          const exchangeOptions: any = {
             options: {
               defaultType: account.defaultType || "spot", // Use defaultType or fallback to 'spot'
             },
           };
+
+          // Add API credentials if available
+          if (account.apiKey && account.secret) {
+            exchangeOptions.apiKey = account.apiKey;
+            exchangeOptions.secret = account.secret;
+          }
+
+          // Add DEX credentials if available
+          if (account.walletAddress) {
+            exchangeOptions.walletAddress = account.walletAddress;
+          }
+          if (account.privateKey) {
+            exchangeOptions.privateKey = account.privateKey;
+          }
+
+          // Add optional fields
+          if (account.password) {
+            exchangeOptions.password = account.password;
+          }
+          if (account.uid) {
+            exchangeOptions.uid = account.uid;
+          }
 
           // @ts-ignore - CCXT dynamic instantiation
           const exchangeInstance = new ccxt[account.exchangeId](
